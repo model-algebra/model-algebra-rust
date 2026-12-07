@@ -7,7 +7,8 @@ use std::collections::{BTreeSet, HashMap};
 
 use indexmap::IndexMap;
 use model_algebra_common::{
-    Field, Index, Model, ModelFilter, ModelSet, SortKey, TableConstraint, filter_definitions, sort_definitions,
+    Field, Index, Model, ModelFilter, ModelSet, SortKey, TableConstraint, filter_definitions,
+    sort_definitions,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -22,7 +23,10 @@ pub struct Change<T> {
 
 impl<T: Clone> Change<T> {
     fn inverted(&self) -> Self {
-        Change { from: self.to.clone(), to: self.from.clone() }
+        Change {
+            from: self.to.clone(),
+            to: self.from.clone(),
+        }
     }
 }
 
@@ -113,7 +117,11 @@ impl ModelSetDiff {
                 .iter()
                 .map(|m| ModelDiff {
                     name: m.name.clone(),
-                    metadata: m.metadata.iter().map(|(k, c)| (k.clone(), c.inverted())).collect(),
+                    metadata: m
+                        .metadata
+                        .iter()
+                        .map(|(k, c)| (k.clone(), c.inverted()))
+                        .collect(),
                     fields: ItemsDiff {
                         added: m.fields.removed.clone(),
                         removed: m.fields.added.clone(),
@@ -121,7 +129,11 @@ impl ModelSetDiff {
                             .fields
                             .changed
                             .iter()
-                            .map(|c| FieldChange { from: c.to.clone(), to: c.from.clone(), changes: c.changes.clone() })
+                            .map(|c| FieldChange {
+                                from: c.to.clone(),
+                                to: c.from.clone(),
+                                changes: c.changes.clone(),
+                            })
                             .collect(),
                     },
                     constraints: invert_items(&m.constraints),
@@ -150,7 +162,11 @@ pub fn to_field_data(field: &Field) -> Field {
     {
         constraints.insert("foreignKey".into(), fk);
     }
-    Field { constraints, extra: Map::new(), ..field.clone() }
+    Field {
+        constraints,
+        extra: Map::new(),
+        ..field.clone()
+    }
 }
 
 /// A model as the model format defines it: no keys of bridges, empty sort orders and filters left out.
@@ -176,16 +192,34 @@ fn diff_items<T: Clone, C>(
 ) -> ItemsDiff<T, C> {
     let before: HashMap<&str, &T> = from.iter().map(|i| (name(i), i)).collect();
     let after: HashMap<&str, &T> = to.iter().map(|i| (name(i), i)).collect();
-    let changed = to.iter().filter_map(|item| before.get(name(item)).and_then(|old| change(old, item))).collect();
+    let changed = to
+        .iter()
+        .filter_map(|item| before.get(name(item)).and_then(|old| change(old, item)))
+        .collect();
     ItemsDiff {
-        added: to.iter().filter(|i| !before.contains_key(name(i))).cloned().collect(),
-        removed: from.iter().filter(|i| !after.contains_key(name(i))).cloned().collect(),
+        added: to
+            .iter()
+            .filter(|i| !before.contains_key(name(i)))
+            .cloned()
+            .collect(),
+        removed: from
+            .iter()
+            .filter(|i| !after.contains_key(name(i)))
+            .cloned()
+            .collect(),
         changed,
     }
 }
 
 fn change_of<T: Clone + PartialEq>(from: &T, to: &T) -> Option<Change<T>> {
-    if from == to { None } else { Some(Change { from: from.clone(), to: to.clone() }) }
+    if from == to {
+        None
+    } else {
+        Some(Change {
+            from: from.clone(),
+            to: to.clone(),
+        })
+    }
 }
 
 fn same_definitions(a: &Option<Value>, b: &Option<Value>, sort: bool) -> bool {
@@ -220,21 +254,49 @@ fn field_change(from: &Field, to: &Field) -> Option<FieldChange> {
     if !same_definitions(&from.filterable, &to.filterable, false) {
         changes.push("filterable".to_string());
     }
-    let names: BTreeSet<&String> = from.constraints.keys().chain(to.constraints.keys()).collect();
+    let names: BTreeSet<&String> = from
+        .constraints
+        .keys()
+        .chain(to.constraints.keys())
+        .collect();
     for name in names {
         if from.constraints.get(name) != to.constraints.get(name) {
             changes.push(format!("constraints.{name}"));
         }
     }
-    if changes.is_empty() { None } else { Some(FieldChange { from: from.clone(), to: to.clone(), changes }) }
+    if changes.is_empty() {
+        None
+    } else {
+        Some(FieldChange {
+            from: from.clone(),
+            to: to.clone(),
+            changes,
+        })
+    }
 }
 
 fn named_sortings(model: &Model) -> Vec<NamedSorting> {
-    model.sortings.iter().flatten().map(|(name, keys)| NamedSorting { name: name.clone(), keys: keys.clone() }).collect()
+    model
+        .sortings
+        .iter()
+        .flatten()
+        .map(|(name, keys)| NamedSorting {
+            name: name.clone(),
+            keys: keys.clone(),
+        })
+        .collect()
 }
 
 fn named_filters(model: &Model) -> Vec<NamedFilter> {
-    model.filters.iter().flatten().map(|(name, filter)| NamedFilter { name: name.clone(), filter: filter.clone() }).collect()
+    model
+        .filters
+        .iter()
+        .flatten()
+        .map(|(name, filter)| NamedFilter {
+            name: name.clone(),
+            filter: filter.clone(),
+        })
+        .collect()
 }
 
 /// Differences between two versions of a model with the same name; `None` when they are equal.
@@ -249,24 +311,52 @@ pub fn diff_models(from: &Model, to: &Model) -> Result<Option<ModelDiff>, Error>
     }
     let mut metadata = IndexMap::new();
     if before.metadata.schema != after.metadata.schema {
-        metadata.insert("schema".into(), Change { from: before.metadata.schema.clone(), to: after.metadata.schema.clone() });
+        metadata.insert(
+            "schema".into(),
+            Change {
+                from: before.metadata.schema.clone(),
+                to: after.metadata.schema.clone(),
+            },
+        );
     }
     if before.metadata.description != after.metadata.description {
         metadata.insert(
             "description".into(),
-            Change { from: before.metadata.description.clone(), to: after.metadata.description.clone() },
+            Change {
+                from: before.metadata.description.clone(),
+                to: after.metadata.description.clone(),
+            },
         );
     }
     let result = ModelDiff {
         name: after.metadata.name.clone(),
         metadata,
         fields: diff_items(&before.fields, &after.fields, |f| &f.name, field_change),
-        constraints: diff_items(&before.constraints, &after.constraints, |c| &c.name, change_of),
+        constraints: diff_items(
+            &before.constraints,
+            &after.constraints,
+            |c| &c.name,
+            change_of,
+        ),
         indexes: diff_items(&before.indexes, &after.indexes, |i| &i.name, change_of),
-        sortings: diff_items(&named_sortings(&before), &named_sortings(&after), |s| &s.name, change_of),
-        filters: diff_items(&named_filters(&before), &named_filters(&after), |f| &f.name, change_of),
+        sortings: diff_items(
+            &named_sortings(&before),
+            &named_sortings(&after),
+            |s| &s.name,
+            change_of,
+        ),
+        filters: diff_items(
+            &named_filters(&before),
+            &named_filters(&after),
+            |f| &f.name,
+            change_of,
+        ),
     };
-    Ok(if result.is_empty() { None } else { Some(result) })
+    Ok(if result.is_empty() {
+        None
+    } else {
+        Some(result)
+    })
 }
 
 /// Differences between two versions of a set of models.
@@ -280,8 +370,16 @@ pub fn diff(from: &ModelSet, to: &ModelSet) -> Result<ModelSetDiff, Error> {
         }
     }
     Ok(ModelSetDiff {
-        added: to.iter().filter(|m| !from.has(&m.metadata.name)).map(to_model_data).collect(),
-        removed: from.iter().filter(|m| !to.has(&m.metadata.name)).map(to_model_data).collect(),
+        added: to
+            .iter()
+            .filter(|m| !from.has(&m.metadata.name))
+            .map(to_model_data)
+            .collect(),
+        removed: from
+            .iter()
+            .filter(|m| !to.has(&m.metadata.name))
+            .map(to_model_data)
+            .collect(),
         changed,
     })
 }

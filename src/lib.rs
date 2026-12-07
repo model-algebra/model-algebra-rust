@@ -6,10 +6,12 @@ mod algebra;
 mod model_diff;
 mod validator;
 
-pub use algebra::{Algebra, Operation, combine_json, combine_models, intersection, subtraction, union, xor};
+pub use algebra::{
+    Algebra, Operation, combine_json, combine_models, intersection, subtraction, union, xor,
+};
 pub use model_diff::{
-    Change, FieldChange, ItemsDiff, ModelDiff, ModelSetDiff, NamedFilter, NamedSorting, diff, diff_models,
-    to_field_data, to_model_data,
+    Change, FieldChange, ItemsDiff, ModelDiff, ModelSetDiff, NamedFilter, NamedSorting, diff,
+    diff_models, to_field_data, to_model_data,
 };
 pub use validator::{CANONICAL_TYPES, MODEL_SCHEMA, ValidationError, Validator};
 

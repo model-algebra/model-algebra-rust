@@ -34,7 +34,10 @@ fn set(models: &[Value]) -> ModelSet {
 fn reads_the_legacy_foreign_key_alias() {
     let model = m(&json!({ "metadata": { "name": "Order" },
         "fields": [{ "name": "userId", "type": "INT64", "constraints": { "foreign_key": { "ref": "User", "field": "id" } } }] }));
-    assert_eq!(Value::Object(to_model_data(&model).fields[0].constraints.clone()), json!({ "foreignKey": { "ref": "User", "field": "id" } }));
+    assert_eq!(
+        Value::Object(to_model_data(&model).fields[0].constraints.clone()),
+        json!({ "foreignKey": { "ref": "User", "field": "id" } })
+    );
 }
 
 #[test]
@@ -55,28 +58,60 @@ fn finds_added_removed_and_changed_fields() {
         { "name": "phone", "type": "STRING" }
     ]);
     let r = diff_models(&m(&user()), &m(&after)).unwrap().unwrap();
-    assert_eq!(r.fields.added.iter().map(|f| &f.name).collect::<Vec<_>>(), ["phone"]);
-    assert_eq!(r.fields.removed.iter().map(|f| &f.name).collect::<Vec<_>>(), ["nick"]);
-    let changed: Vec<_> = r.fields.changed.iter().map(|c| (c.from.name.clone(), c.changes.clone())).collect();
-    assert_eq!(changed, vec![
-        ("email".to_string(), vec!["parameters".to_string(), "constraints.unique".to_string()]),
-        ("age".to_string(), vec!["description".to_string()]),
-    ]);
-    assert_eq!(r.fields.changed[0].from.parameter("length"), Some(&json!(100)));
-    assert_eq!(r.fields.changed[0].to.parameter("length"), Some(&json!(200)));
+    assert_eq!(
+        r.fields.added.iter().map(|f| &f.name).collect::<Vec<_>>(),
+        ["phone"]
+    );
+    assert_eq!(
+        r.fields.removed.iter().map(|f| &f.name).collect::<Vec<_>>(),
+        ["nick"]
+    );
+    let changed: Vec<_> = r
+        .fields
+        .changed
+        .iter()
+        .map(|c| (c.from.name.clone(), c.changes.clone()))
+        .collect();
+    assert_eq!(
+        changed,
+        vec![
+            (
+                "email".to_string(),
+                vec!["parameters".to_string(), "constraints.unique".to_string()]
+            ),
+            ("age".to_string(), vec!["description".to_string()]),
+        ]
+    );
+    assert_eq!(
+        r.fields.changed[0].from.parameter("length"),
+        Some(&json!(100))
+    );
+    assert_eq!(
+        r.fields.changed[0].to.parameter("length"),
+        Some(&json!(200))
+    );
 }
 
 #[test]
 fn finds_changes_of_metadata_constraints_and_indexes() {
     let mut after = user();
     after["metadata"]["schema"] = json!("core");
-    after["metadata"].as_object_mut().unwrap().remove("description");
+    after["metadata"]
+        .as_object_mut()
+        .unwrap()
+        .remove("description");
     after["constraints"] = json!([{ "name": "user_age", "type": "check", "rule": { "field": "age", "op": "<=", "value": 150 } }]);
     after["indexes"] = json!([{ "name": "user_email", "fields": ["email"], "unique": true }]);
     let r = diff_models(&m(&user()), &m(&after)).unwrap().unwrap();
-    assert_eq!(serde_json::to_value(&r.metadata).unwrap(), json!({
-        "schema": { "from": "app", "to": "core" }, "description": { "from": "Users", "to": null } }));
-    assert_eq!(serde_json::to_value(&r.constraints.changed).unwrap(), json!([{ "from": user()["constraints"][0], "to": after["constraints"][0] }]));
+    assert_eq!(
+        serde_json::to_value(&r.metadata).unwrap(),
+        json!({
+        "schema": { "from": "app", "to": "core" }, "description": { "from": "Users", "to": null } })
+    );
+    assert_eq!(
+        serde_json::to_value(&r.constraints.changed).unwrap(),
+        json!([{ "from": user()["constraints"][0], "to": after["constraints"][0] }])
+    );
     assert_eq!(r.indexes.added[0].name, "user_email");
     assert_eq!(r.indexes.removed[0].name, "user_nick");
 }
@@ -85,7 +120,12 @@ fn finds_changes_of_metadata_constraints_and_indexes() {
 fn refuses_models_with_different_names() {
     let mut other = user();
     other["metadata"] = json!({ "name": "Person" });
-    assert_eq!(diff_models(&m(&user()), &m(&other)).unwrap_err().to_string(), "Cannot compare model User with model Person");
+    assert_eq!(
+        diff_models(&m(&user()), &m(&other))
+            .unwrap_err()
+            .to_string(),
+        "Cannot compare model User with model Person"
+    );
 }
 
 #[test]
@@ -95,9 +135,21 @@ fn finds_added_removed_and_changed_models() {
     let mut changed_user = user();
     changed_user["fields"].as_array_mut().unwrap().pop();
     let r = diff(&set(&[user(), core]), &set(&[changed_user, town()])).unwrap();
-    assert_eq!(r.added.iter().map(|m| m.name()).collect::<Vec<_>>(), ["Town"]);
-    assert_eq!(r.removed.iter().map(|m| m.name()).collect::<Vec<_>>(), ["Core"]);
-    assert_eq!(r.changed.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["User"]);
+    assert_eq!(
+        r.added.iter().map(|m| m.name()).collect::<Vec<_>>(),
+        ["Town"]
+    );
+    assert_eq!(
+        r.removed.iter().map(|m| m.name()).collect::<Vec<_>>(),
+        ["Core"]
+    );
+    assert_eq!(
+        r.changed
+            .iter()
+            .map(|m| m.name.as_str())
+            .collect::<Vec<_>>(),
+        ["User"]
+    );
     assert_eq!(r.changed[0].fields.removed[0].name, "nick");
 }
 
@@ -122,9 +174,15 @@ fn inverted_diff_goes_back() {
     let mut after = user();
     after["metadata"]["schema"] = json!("core");
     after["fields"][2]["constraints"] = json!({ "min": 1 });
-    after["fields"].as_array_mut().unwrap().push(json!({ "name": "phone", "type": "STRING" }));
+    after["fields"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "name": "phone", "type": "STRING" }));
     let (before, later) = (set(&[user(), town()]), set(&[after.clone()]));
-    assert_eq!(diff(&before, &later).unwrap().inverted(), diff(&later, &before).unwrap());
+    assert_eq!(
+        diff(&before, &later).unwrap().inverted(),
+        diff(&later, &before).unwrap()
+    );
     let r = diff(&set(&[user()]), &set(&[after])).unwrap();
     assert_eq!(r.inverted().inverted(), r);
 }
@@ -150,10 +208,24 @@ fn sorting_and_filtering_are_compared_by_meaning() {
 
     let mut after = person();
     after["fields"][0]["sortable"] = json!({ "plain": {}, "caseless": { "function": "lower" } });
-    after["fields"][1].as_object_mut().unwrap().remove("filterable");
+    after["fields"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("filterable");
     let r = diff_models(&m(&person()), &m(&after)).unwrap().unwrap();
-    let changed: Vec<_> = r.fields.changed.iter().map(|c| (c.to.name.clone(), c.changes.clone())).collect();
-    assert_eq!(changed, vec![("lastName".into(), vec!["sortable".to_string()]), ("age".into(), vec!["filterable".to_string()])]);
+    let changed: Vec<_> = r
+        .fields
+        .changed
+        .iter()
+        .map(|c| (c.to.name.clone(), c.changes.clone()))
+        .collect();
+    assert_eq!(
+        changed,
+        vec![
+            ("lastName".into(), vec!["sortable".to_string()]),
+            ("age".into(), vec!["filterable".to_string()])
+        ]
+    );
 }
 
 #[test]
@@ -162,11 +234,22 @@ fn sortings_and_filters_of_models_are_matched_by_name() {
     after["sortings"] = json!({ "byName": [{ "field": "lastName", "direction": "desc" }], "byAge": [{ "field": "age" }] });
     after["filters"].as_object_mut().unwrap().remove("active");
     let r = diff_models(&m(&person()), &m(&after)).unwrap().unwrap();
-    assert_eq!(serde_json::to_value(&r.sortings).unwrap(), json!({
-        "added": [{ "name": "byAge", "keys": [{ "field": "age" }] }],
-        "removed": [],
-        "changed": [{ "from": { "name": "byName", "keys": [{ "field": "lastName" }] }, "to": { "name": "byName", "keys": [{ "field": "lastName", "direction": "desc" }] } }]
-    }));
-    assert_eq!(serde_json::to_value(&r.filters.removed).unwrap(), json!([{ "name": "active", "filter": { "predicate": "isActive" } }]));
-    assert_eq!(diff(&set(&[person()]), &set(&[after.clone()])).unwrap().inverted(), diff(&set(&[after]), &set(&[person()])).unwrap());
+    assert_eq!(
+        serde_json::to_value(&r.sortings).unwrap(),
+        json!({
+            "added": [{ "name": "byAge", "keys": [{ "field": "age" }] }],
+            "removed": [],
+            "changed": [{ "from": { "name": "byName", "keys": [{ "field": "lastName" }] }, "to": { "name": "byName", "keys": [{ "field": "lastName", "direction": "desc" }] } }]
+        })
+    );
+    assert_eq!(
+        serde_json::to_value(&r.filters.removed).unwrap(),
+        json!([{ "name": "active", "filter": { "predicate": "isActive" } }])
+    );
+    assert_eq!(
+        diff(&set(&[person()]), &set(&[after.clone()]))
+            .unwrap()
+            .inverted(),
+        diff(&set(&[after]), &set(&[person()])).unwrap()
+    );
 }

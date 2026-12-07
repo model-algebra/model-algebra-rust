@@ -34,9 +34,21 @@ fn combine_names(target: &[String], source: &[String], operation: Operation) -> 
     let in_source: HashSet<&String> = source.iter().collect();
     let in_target: HashSet<&String> = target.iter().collect();
     match operation {
-        Operation::Union => target.iter().chain(source.iter().filter(|n| !in_target.contains(n))).cloned().collect(),
-        Operation::Intersection => target.iter().filter(|n| in_source.contains(n)).cloned().collect(),
-        Operation::Subtraction => target.iter().filter(|n| !in_source.contains(n)).cloned().collect(),
+        Operation::Union => target
+            .iter()
+            .chain(source.iter().filter(|n| !in_target.contains(n)))
+            .cloned()
+            .collect(),
+        Operation::Intersection => target
+            .iter()
+            .filter(|n| in_source.contains(n))
+            .cloned()
+            .collect(),
+        Operation::Subtraction => target
+            .iter()
+            .filter(|n| !in_source.contains(n))
+            .cloned()
+            .collect(),
         Operation::Xor => target
             .iter()
             .filter(|n| !in_source.contains(n))
@@ -80,10 +92,14 @@ fn entries(container: &Value) -> IndexMap<String, &Value> {
 /// Combines two JSON values level by level; both must be objects or arrays.
 pub fn combine_json(target: &Value, source: &Value, operation: Operation) -> Result<Value, Error> {
     if !target.is_object() && !target.is_array() {
-        return Err(Error::Unsupported(format!("Unsupported target value: {target}")));
+        return Err(Error::Unsupported(format!(
+            "Unsupported target value: {target}"
+        )));
     }
     if !source.is_object() && !source.is_array() {
-        return Err(Error::Unsupported(format!("Unsupported source value: {source}")));
+        return Err(Error::Unsupported(format!(
+            "Unsupported source value: {source}"
+        )));
     }
     let target_entries = entries(target);
     let source_entries = entries(source);
@@ -96,8 +112,13 @@ pub fn combine_json(target: &Value, source: &Value, operation: Operation) -> Res
             (None, Some(s)) => (*s).clone(),
             (Some(t), None) => (*t).clone(),
             (Some(t), Some(s)) => {
-                let nested = (t.is_object() && s.is_object()) || (is_named_array(t) && is_named_array(s));
-                if nested { combine_json(t, s, operation)? } else { (*t).clone() }
+                let nested =
+                    (t.is_object() && s.is_object()) || (is_named_array(t) && is_named_array(s));
+                if nested {
+                    combine_json(t, s, operation)?
+                } else {
+                    (*t).clone()
+                }
             }
             (None, None) => unreachable!(),
         };
@@ -118,7 +139,11 @@ fn is_container(value: &Value) -> bool {
 /// model both have (fields, constraints, the keys of a bridge…) are combined one level down whatever the operation,
 /// so that subtraction gives the fields of the first model that the second doesn't have, rather than no fields at
 /// all. The metadata is the first model's.
-pub fn combine_models(a: &Map<String, Value>, b: &Map<String, Value>, operation: Operation) -> Result<Map<String, Value>, Error> {
+pub fn combine_models(
+    a: &Map<String, Value>,
+    b: &Map<String, Value>,
+    operation: Operation,
+) -> Result<Map<String, Value>, Error> {
     let mut result = Map::new();
     let mut keys: Vec<&String> = a.keys().collect();
     keys.extend(b.keys().filter(|k| !a.contains_key(*k)));

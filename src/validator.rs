@@ -31,14 +31,17 @@ impl Validator {
     }
 
     pub fn from_schema(schema: &Value) -> Result<Self, Error> {
-        let validator = jsonschema::validator_for(schema).map_err(|e| Error::Schema(e.to_string()))?;
+        let validator =
+            jsonschema::validator_for(schema).map_err(|e| Error::Schema(e.to_string()))?;
         Ok(Validator { validator })
     }
 
     /// A validator with the schema of a file, e.g. `../model-schema/model-schema.json`.
     pub fn from_file(path: impl AsRef<std::path::Path>) -> Result<Self, Error> {
-        let text = std::fs::read_to_string(path.as_ref()).map_err(|e| Error::Schema(e.to_string()))?;
-        let schema: Value = serde_json::from_str(&text).map_err(|e| Error::Schema(e.to_string()))?;
+        let text =
+            std::fs::read_to_string(path.as_ref()).map_err(|e| Error::Schema(e.to_string()))?;
+        let schema: Value =
+            serde_json::from_str(&text).map_err(|e| Error::Schema(e.to_string()))?;
         Validator::from_schema(&schema)
     }
 
