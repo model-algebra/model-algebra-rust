@@ -253,3 +253,20 @@ fn sortings_and_filters_of_models_are_matched_by_name() {
         diff(&set(&[after]), &set(&[person()])).unwrap()
     );
 }
+
+#[test]
+fn a_changed_title_is_a_difference() {
+    let mut titled = user();
+    titled["title"] = json!(["login"]);
+    let difference = diff_models(&m(&user()), &m(&titled)).unwrap().unwrap();
+    let title = difference.title.clone().unwrap();
+    assert_eq!(
+        (title.from, title.to),
+        (None, Some(vec!["login".to_string()]))
+    );
+    assert!(diff_models(&m(&titled), &m(&titled)).unwrap().is_none());
+    assert_eq!(
+        to_model_data(&m(&titled)).title,
+        Some(vec!["login".to_string()])
+    );
+}

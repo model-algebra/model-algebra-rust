@@ -78,11 +78,15 @@ pub struct ModelDiff {
     pub indexes: ItemsDiff<Index>,
     pub sortings: ItemsDiff<NamedSorting>,
     pub filters: ItemsDiff<NamedFilter>,
+    /// The title (`title`, the fields that name a record), when it differs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<Change<Option<Vec<String>>>>,
 }
 
 impl ModelDiff {
     pub fn is_empty(&self) -> bool {
-        self.metadata.is_empty()
+        self.title.is_none()
+            && self.metadata.is_empty()
             && self.fields.is_empty()
             && self.constraints.is_empty()
             && self.indexes.is_empty()
@@ -140,6 +144,7 @@ impl ModelSetDiff {
                     indexes: invert_items(&m.indexes),
                     sortings: invert_items(&m.sortings),
                     filters: invert_items(&m.filters),
+                    title: m.title.as_ref().map(Change::inverted),
                 })
                 .collect(),
         }
@@ -180,6 +185,7 @@ pub fn to_model_data(model: &Model) -> Model {
         indexes: model.indexes.clone(),
         sortings: model.sortings.clone().filter(|s| !s.is_empty()),
         filters: model.filters.clone().filter(|f| !f.is_empty()),
+        title: model.title.clone(),
         extra: Map::new(),
     }
 }
@@ -351,6 +357,10 @@ pub fn diff_models(from: &Model, to: &Model) -> Result<Option<ModelDiff>, Error>
             |f| &f.name,
             change_of,
         ),
+        title: (before.title != after.title).then(|| Change {
+            from: before.title.clone(),
+            to: after.title.clone(),
+        }),
     };
     Ok(if result.is_empty() {
         None

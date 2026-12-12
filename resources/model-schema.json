@@ -328,6 +328,15 @@
 			"additionalProperties": {
 				"$ref": "#/definitions/modelFilter"
 			}
+		},
+		"title": {
+			"type": "array",
+			"description": "Fields that name a record to people, in order, e.g. [\"familyName\", \"firstName\"]: references to the model show them, and its records can be searched by them (the search filter). Without it, the first text field named name, title, label, username, displayName or fullName is the title",
+			"items": {
+				"type": "string"
+			},
+			"minItems": 1,
+			"uniqueItems": true
 		}
 	},
 	"required": [
