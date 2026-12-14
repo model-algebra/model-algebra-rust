@@ -501,6 +501,14 @@
 					],
 					"description": "Directions clients may sort in (default: both)"
 				},
+				"firstDirection": {
+					"type": "string",
+					"enum": [
+						"asc",
+						"desc"
+					],
+					"description": "Direction a client sorts in first, e.g. on the first click on a column; the other one, if allowed, comes next (default: asc, or the one direction allowed)"
+				},
 				"nulls": {
 					"type": "string",
 					"enum": [
